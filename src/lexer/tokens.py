@@ -17,7 +17,7 @@ reserved = {
     'FUNCTION'  : 'FUNCTION',
     'RETURN'    : 'RETURN',
     'SUBROUTINE': 'SUBROUTINE',
-    'MOD'       : 'MOD',
+    
 }
 
 # Lista completa de tokens

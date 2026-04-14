@@ -84,13 +84,14 @@ def t_STRING(t):
 def t_ID(t):
     r'[A-Za-z][A-Za-z0-9]*'
     t.type = reserved.get(t.value.upper(), 'ID')
+    t.value = t.value.upper()
     return t
 
 # --- Newlines ---
 def t_NEWLINE(t):
     r'\n+'
     t.lexer.lineno += len(t.value)
-    return t
+   
 
 # --- Comentários (ignorar) ---
 def t_COMMENT(t):
