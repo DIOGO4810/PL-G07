@@ -1,5 +1,11 @@
 import ply.lex as lex
-from .tokens import tokens, reserved
+from .tokens import tokens, reserved, literals
+
+lexer_errors = []
+
+
+def reset_lexer_errors():
+    lexer_errors.clear()
 
 
 
@@ -90,33 +96,25 @@ def t_ID(t):
 # --- Newlines ---
 def t_NEWLINE(t):
     r'\n+'
-    t.lexer.lineno += len(t.value)
-   
+    count = len(t.value)
+    t.lexer.lineno += count
+    t.value = '\n'
+    return t
 
 # --- Comentários (ignorar) ---
 def t_COMMENT(t):
     r'!.*'
     pass
 
-# --- Regras simples ---
-t_PLUS   = r'\+'
-t_MINUS  = r'-'
-t_TIMES  = r'\*'
-t_DIVIDE = r'/'
-t_EQUALS = r'='
-t_LPAREN = r'\('
-t_RPAREN = r'\)'
-t_COMMA  = r','
-
 # Ignora espaços e tabs
-t_ignore = ' \t'
+t_ignore = ' \t\r'
 
 # Erro
 def t_error(t):
-    print(f"Carácter ilegal '{t.value[0]}' na linha {t.lexer.lineno}")
+    lexer_errors.append(
+        f"Carácter ilegal '{t.value[0]}' na linha {t.lexer.lineno}"
+    )
     t.lexer.skip(1)
 
 lexer = lex.lex()
-
-
 

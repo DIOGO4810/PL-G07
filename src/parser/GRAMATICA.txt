@@ -1,0 +1,135 @@
+PROGRAM UNIT
+------------
+program            -> extra_possible_new_lines units extra_possible_new_lines
+
+units              -> units unit
+                   | unit
+
+unit               -> PROGRAM ID NEWLINE statement_block END extra_possible_new_lines
+                   | decl_type FUNCTION ID '(' param_list ')' NEWLINE statement_block END extra_possible_new_lines
+                   | SUBROUTINE ID '(' param_list ')' NEWLINE statement_block END extra_possible_new_lines
+
+DECLARATIONS
+------------
+statement          -> decl_type var_list
+
+decl_type          -> INTEGER_DECL
+                   | REAL_DECL
+                   | LOGICAL_DECL
+
+var_list           -> var_list ',' var_decl
+                   | var_decl
+
+var_decl           -> ID
+                   | ID '(' expression ')'
+
+FUNCTIONS / SUBROUTINES
+-----------------------
+param_list         -> param_list ',' ID
+                   | ID
+                   | empty
+
+STATEMENTS
+----------
+statement_block    -> statement_block statement_line
+                   | empty
+
+statement_line     -> optional_label statement NEWLINE
+                   | NEWLINE
+
+optional_label     -> INTEGER
+                   | empty
+
+statement          -> PRINT '*' ',' expr_list
+                   | READ '*' ',' expr_list
+                   | CALL ID '(' expr_list ')'
+                   | location '=' expression
+                   | RETURN
+                   | CONTINUE
+                   | GOTO INTEGER
+                   | logical_if
+                   | block_if
+                   | DO INTEGER ID '=' expression ',' expression optional_step
+                   | decl_type var_list
+
+location_list      -> location_list ',' location
+                   | location
+
+expr_list          -> expr_list ',' expression
+                   | expression
+                   | empty
+
+location           -> ID '(' expression ')'
+                   | ID
+
+CONTROL FLOW
+------------
+logical_if         -> IF '(' expression ')' statement
+
+block_if           -> IF '(' expression ')' THEN NEWLINE statement_block optional_else ENDIF
+
+optional_else      -> ELSE NEWLINE statement_block
+                   | empty
+
+optional_step      -> ',' expression
+                   | empty
+
+EXPRESSIONS (Precedência via hierarquia)
+---------
+Operadores (do maior para menor precedência):
+  1. NOT, UMINUS (unário)
+  2. POWER (**)
+  3. TIMES (*), DIVIDE (/)
+  4. PLUS (+), MINUS (-)
+  5. LT (<), LE (<=), GT (>), GE (>=), EQ (==), NE (!=)
+  6. AND
+  7. OR
+
+expression         -> expression OR and_expr
+                   | and_expr
+
+and_expr           -> and_expr AND rel_expr
+                   | rel_expr
+
+rel_expr           -> rel_expr LT add_expr
+                   | rel_expr LE add_expr
+                   | rel_expr GT add_expr
+                   | rel_expr GE add_expr
+                   | rel_expr EQ add_expr
+                   | rel_expr NE add_expr
+                   | add_expr
+
+add_expr           -> add_expr '+' term
+                   | add_expr '-' term
+                   | term
+
+term               -> term '*' pow_expr
+                   | term '/' pow_expr
+                   | pow_expr
+
+pow_expr           -> unary_expr POWER pow_expr
+                   | unary_expr
+
+unary_expr         -> NOT unary_expr
+                   | '-' unary_expr
+                   | primary
+
+PRIMARY / FACTORS
+-----------------
+primary            -> '(' expression ')'
+                   | INTEGER
+                   | REAL
+                   | TRUE
+                   | FALSE
+                   | STRING
+                   | ID
+                   | ID '(' expr_list ')'
+
+HELPERS
+-------
+extra_possible_new_lines -> extra_possible_new_lines NEWLINE
+                         | NEWLINE
+                         | empty
+
+empty              -> ε
+

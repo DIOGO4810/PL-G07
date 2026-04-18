@@ -40,7 +40,7 @@ O PLY determina a prioridade das regras da seguinte forma: funções têm priori
 strings, e entre funções ganha a que aparecer primeiro no ficheiro. Isto levou a duas
 decisões importantes:
 
-- `POWER` (`**`) é definido antes de `TIMES` (`*`), para evitar que `**` seja lido
+- `POWER` (`**`) é definido antes do literal `*`, para evitar que `**` seja lido
 como dois tokens `*`
 - `REAL` é definido antes de `INTEGER`, para evitar que `3.14` seja lido como `3`
 seguido de `.14`
@@ -78,7 +78,7 @@ O lexer suporta strings delimitadas tanto por plicas (`'texto'`) como por aspas 
 `INTEGER`, `REAL`, `STRING`, `TRUE`, `FALSE`
 
 ### Operadores aritméticos
-`PLUS` (`+`), `MINUS` (`-`), `TIMES` (`*`), `DIVIDE` (`/`), `POWER` (`**`)
+literais `+`, `-`, `*`, `/` e token `POWER` (`**`)
 
 ### Operadores relacionais
 `EQ` (`.EQ.`), `NE` (`.NE.`), `LT` (`.LT.`), `LE` (`.LE.`), `GT` (`.GT.`), `GE` (`.GE.`)
@@ -87,7 +87,7 @@ O lexer suporta strings delimitadas tanto por plicas (`'texto'`) como por aspas 
 `AND` (`.AND.`), `OR` (`.OR.`), `NOT` (`.NOT.`)
 
 ### Símbolos
-`EQUALS` (`=`), `LPAREN` (`(`), `RPAREN` (`)`), `COMMA` (`,`)
+literais `=`, `(`, `)`, `,`
 
 ### Estrutura
 `NEWLINE`, `ID`

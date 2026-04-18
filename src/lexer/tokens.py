@@ -17,6 +17,7 @@ reserved = {
     'FUNCTION'  : 'FUNCTION',
     'RETURN'    : 'RETURN',
     'SUBROUTINE': 'SUBROUTINE',
+    'CALL'      : 'CALL',
     
 }
 
@@ -29,10 +30,6 @@ tokens = [
     'STRING',
 
     # Operadores aritméticos
-    'PLUS',      # +
-    'MINUS',     # -
-    'TIMES',     # *
-    'DIVIDE',    # /
     'POWER',     # **
 
     # Operadores relacionais
@@ -52,13 +49,10 @@ tokens = [
     'TRUE',      # .TRUE.
     'FALSE',     # .FALSE.
 
-    # Símbolos
-    'EQUALS',    # =
-    'LPAREN',    # (
-    'RPAREN',    # )
-    'COMMA',     # ,
-
     # Estrutura
     'NEWLINE',
 
 ] + list(reserved.values())
+
+# Literais de um só carácter para simplificar a gramática.
+literals = ['+', '-', '*', '/', '=', '(', ')', ',']
