@@ -1,0 +1,22 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# pytest / caches
+.pytest_cache/
+
+# virtual environments
+venv/
+.env/
+
+# IDEs
+.vscode/
+.idea/
+
+# PLY generated files
+*.out
+parsetab.py
+
+PL2026-projeto.pdf
