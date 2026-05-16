@@ -26,6 +26,9 @@ def extract_vars_from_expr(expr):
     elif expr_type == "function_call":
         for arg in expr.get("args", []):
             vars_used.update(extract_vars_from_expr(arg))
+    elif expr_type == "indexed_or_call":
+        for arg in expr.get("args", []):
+            vars_used.update(extract_vars_from_expr(arg))
     elif expr_type == "array_ref":
         vars_used.add(expr["name"])
         vars_used.update(extract_vars_from_expr(expr.get("index")))
@@ -104,6 +107,54 @@ def extract_stmt_vars(stmt):
     return vars_written, vars_read
 
 
+def find_matching_continue(stmts, do_index):
+    """Find the CONTINUE statement that closes a DO at do_index."""
+    target_label = stmts[do_index].get("target_label")
+    for index in range(do_index + 1, len(stmts)):
+        stmt = stmts[index]
+        if (
+            isinstance(stmt, dict)
+            and stmt.get("type") == "continue"
+            and stmt.get("label") == target_label
+        ):
+            return index
+    return None
+
+
+def iter_statements_in_order(stmts):
+    """Yield statements in source order, descending into IF blocks."""
+    for stmt in stmts or []:
+        if not isinstance(stmt, dict):
+            continue
+        yield stmt
+        if stmt.get("type") == "if_block":
+            yield from iter_statements_in_order(stmt.get("then_body", []))
+            yield from iter_statements_in_order(stmt.get("else_body", []))
+        elif stmt.get("type") == "logical_if":
+            then_stmt = stmt.get("then_stmt")
+            if then_stmt is not None:
+                yield from iter_statements_in_order([then_stmt])
+
+
+def has_backward_goto(stmts):
+    """Detect backward GOTO edges that form cycles."""
+    ordered = list(iter_statements_in_order(stmts))
+    label_positions = {}
+
+    for index, stmt in enumerate(ordered):
+        label = stmt.get("label")
+        if label is not None:
+            label_positions[label] = index
+
+    for index, stmt in enumerate(ordered):
+        if stmt.get("type") == "goto":
+            target_index = label_positions.get(stmt.get("label_ref"))
+            if target_index is not None and target_index < index:
+                return True
+
+    return False
+
+
 def mark_dead_assignments(stmts, live_vars=None):
     """Mark dead assignments in a statement list.
     
@@ -112,35 +163,52 @@ def mark_dead_assignments(stmts, live_vars=None):
         live_vars: Set of variables that are live after these statements
     
     Returns:
-        Modified stmts list with "dead" flag on dead assignments
+        Set of variables live before the first statement in stmts
     """
     if stmts is None or live_vars is None:
         live_vars = set() if live_vars is None else live_vars
-    
+
     if stmts is None:
-        return
+        return live_vars
     
     # Process statements backward
-    for stmt in reversed(stmts):
+    index = len(stmts) - 1
+    while index >= 0:
+        stmt = stmts[index]
         if stmt is None or not isinstance(stmt, dict):
+            index -= 1
             continue
         
         stmt_type = stmt.get("type")
         
+        if stmt_type == "continue":
+            index -= 1
+            continue
+
         # Handle compound statements recursively
         if stmt_type == "if_block":
             then_body = stmt.get("then_body", [])
             else_body = stmt.get("else_body", [])
-            mark_dead_assignments(then_body, live_vars.copy())
-            mark_dead_assignments(else_body, live_vars.copy())
+            then_live = mark_dead_assignments(then_body, live_vars.copy())
+            else_live = mark_dead_assignments(else_body, live_vars.copy())
             
             # Variables in condition are read
             vars_read = extract_vars_from_expr(stmt.get("condition", {}))
+            live_vars.update(then_live)
+            live_vars.update(else_live)
             live_vars.update(vars_read)
         
         elif stmt_type == "do":
-            body = stmt.get("body", [])
-            mark_dead_assignments(body, live_vars.copy())
+            end_index = find_matching_continue(stmts, index)
+            if end_index is not None:
+                body = stmts[index + 1:end_index]
+                loop_live = live_vars.copy()
+                while True:
+                    body_live = mark_dead_assignments(body, loop_live.copy())
+                    if body_live == loop_live:
+                        break
+                    loop_live = body_live
+                live_vars.update(loop_live)
             
             # Variables in loop header are read
             live_vars.add(stmt.get("control_var"))
@@ -150,10 +218,12 @@ def mark_dead_assignments(stmts, live_vars=None):
         
         elif stmt_type == "logical_if":
             then_stmt = stmt.get("then_stmt")
+            then_live = live_vars.copy()
             if then_stmt:
-                mark_dead_assignments([then_stmt], live_vars.copy())
+                then_live = mark_dead_assignments([then_stmt], live_vars.copy())
             
             vars_read = extract_vars_from_expr(stmt.get("condition", {}))
+            live_vars.update(then_live)
             live_vars.update(vars_read)
         
         # Mark dead assignments
@@ -173,6 +243,7 @@ def mark_dead_assignments(stmts, live_vars=None):
                 stmt["dead"] = True
                 # Don't update live_vars for dead assignments
             else:
+                stmt.pop("dead", None)
                 # Target is live: remove it (it's being overwritten)
                 if target_var:
                     live_vars.discard(target_var)
@@ -183,6 +254,10 @@ def mark_dead_assignments(stmts, live_vars=None):
             # For other statement types, extract variables
             _, vars_read = extract_stmt_vars(stmt)
             live_vars.update(vars_read)
+
+        index -= 1
+
+    return live_vars
 
 
 def optimize_program_unit(unit):
@@ -200,8 +275,11 @@ def optimize_program_unit(unit):
     unit_type = unit.get("type")
     if unit_type in ("program_unit", "function_unit", "subroutine_unit"):
         body = unit.get("body", [])
-        mark_dead_assignments(body)
-    
+        if has_backward_goto(body):
+            return unit
+        live_vars = {unit["name"]} if unit_type == "function_unit" else set()
+        mark_dead_assignments(body, live_vars)
+
     return unit
 
 
