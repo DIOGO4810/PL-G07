@@ -12,7 +12,7 @@ Este projeto implementa um compilador educacional para um subconjunto da norma F
 
 ### 1.2 Escopo do Projeto
 
-O compilador implementado suporta um conjunto amplo de funcionalidades do Fortran 77. As estruturas de programa incluem PROGRAM para o programa principal, FUNCTION para definir funções que retornam valores e SUBROUTINE para definir subrotinas que realizam operações sem necessariamente retornar um valor. Os tipos de dados suportados incluem INTEGER para números inteiros, REAL para números em ponto flutuante e LOGICAL para valores booleanos. O compilador suporta tanto variáveis escalares simples quanto arrays unidimensionais, permitindo que programas mantenham coleções de dados. Os operadores incluem operadores aritméticos para cálculos matemáticos, operadores relacionais para comparações e operadores lógicos para operações booleanas. As estruturas de controlo incluem IF-THEN-ELSE para execução condicional de código, DO loops para repetição de blocos de código um número específico de vezes, e GOTO para saltos incondicionais a rótulos. O compilador suporta entrada e saída através de instruções READ para ler dados do utilizador e PRINT para escrever dados. As chamadas de função com argumentos são suportadas, permitindo modularização do código. O compilador também implementa a função intrínseca MOD que calcula o resto da divisão.
+O compilador implementado suporta um conjunto amplo de funcionalidades do Fortran 77. As estruturas de programa incluem PROGRAM para o programa principal e FUNCTION para definir funções que retornam valores. O suporte a SUBROUTINE está parcialmente implementado ao nível léxico e sintático, mas a geração de código correspondente não está concluída. Os tipos de dados suportados incluem INTEGER para números inteiros, REAL para números em ponto flutuante e LOGICAL para valores booleanos. O compilador suporta tanto variáveis escalares simples quanto arrays unidimensionais, permitindo que programas mantenham coleções de dados. Os operadores incluem operadores aritméticos para cálculos matemáticos, operadores relacionais para comparações e operadores lógicos para operações booleanas. As estruturas de controlo incluem IF-THEN-ELSE para execução condicional de código, DO loops para repetição de blocos de código um número específico de vezes, e GOTO para saltos incondicionais a rótulos. O compilador suporta entrada e saída através de instruções READ para ler dados do utilizador e PRINT para escrever dados. As chamadas de função com argumentos são suportadas, permitindo modularização do código. O compilador também implementa a função intrínseca MOD que calcula o resto da divisão.
 
 ### 1.3 Arquitetura Geral
 
@@ -137,7 +137,7 @@ A análise semântica valida aspetos do programa que vão muito além da sintaxe
 
 A análise semântica é implementada através de uma classe denominada `SemanticAnalyzer` que organiza o seu funcionamento em torno de dois componentes principais. O primeiro componente é a tabela de símbolos, que é uma estrutura de dados responsável por manter informações sobre todas as variáveis, funções e subroutinas que foram declaradas no programa. O segundo componente é o próprio analisador, que utiliza a tabela de símbolos para validar cada construção do programa contra as regras semânticas.
 
-A tabela de símbolos é implementada como uma pilha de escopos. Cada escopo corresponde a um nível de aninhamento no programa — o escopo global no topo do programa, e escopos locais dentro de funções e subroutinas. Esta implementação permite que o compilador mantenha informações sobre variáveis que têm o mesmo nome mas existem em contextos diferentes. Por exemplo, uma função pode ter uma variável local chamada `x` e o programa principal pode ter uma variável global também chamada `x`. A tabela de símbolos diferencia entre as duas porque uma está no escopo local da função e a outra está no escopo global. Quando o compilador procura o significado de uma referência a `x`, começa pelo escopo mais interno (a função) e, se não encontrar, sobe até aos escopos mais externos até encontrar a declaração correspondente.
+A tabela de símbolos é implementada como uma pilha de escopos. Cada escopo corresponde a um nível de aninhamento no programa, o escopo global no topo do programa, e escopos locais dentro de funções e subroutinas. Esta implementação permite que o compilador mantenha informações sobre variáveis que têm o mesmo nome mas existem em contextos diferentes. Por exemplo, uma função pode ter uma variável local chamada `x` e o programa principal pode ter uma variável global também chamada `x`. A tabela de símbolos diferencia entre as duas porque uma está no escopo local da função e a outra está no escopo global. Quando o compilador procura o significado de uma referência a `x`, começa pelo escopo mais interno (a função) e, se não encontrar, sobe até aos escopos mais externos até encontrar a declaração correspondente.
 
 A tabela de símbolos funciona através de operações simples. Quando é feita uma declaração de variável, a sua informação é adicionada ao escopo actual. Se a mesma variável for declarada duas vezes no mesmo escopo, é reportado um erro de redeclaração. Quando uma função é chamada, um novo escopo é criado para as variáveis locais dessa função. Quando a função termina, esse escopo é removido. Quando é feita uma referência a uma variável numa expressão, a tabela de símbolos procura a variável começando pelo escopo mais interno e subindo até encontrar a declaração.
 
@@ -151,7 +151,7 @@ Para construções DO, que implementam loops, o compilador valida que a variáve
 
 ### 4.2 Fluxo de Análise
 
-O processo de análise semântica ocorre em duas fases principais. Na primeira fase, denominada coleta de headers, o compilador percorre a árvore de sintaxe abstracta para registar as assinaturas de todas as funções e subroutinas. Isto garante que quando se encontra uma chamada de função durante a análise, o compilador já sabe se essa função foi declarada. Na segunda fase, denominada análise por unit, o compilador analisa cada unidade do programa — o programa principal, cada função e cada subroutina — de forma individual. Para cada unidade, o compilador cria uma tabela de símbolos apropriada, coleciona as declarações de variáveis locais, valida cada instrução para certeza de que é bem formada, e valida cada expressão para certeza de que os tipos são compatíveis e as operações são válidas.
+O processo de análise semântica ocorre em duas fases principais. Na primeira fase, denominada coleta de headers, o compilador percorre a árvore de sintaxe abstracta para registar as assinaturas de todas as funções e subroutinas. Isto garante que quando se encontra uma chamada de função durante a análise, o compilador já sabe se essa função foi declarada. Na segunda fase, denominada análise por unit, o compilador analisa cada unidade do programa (o programa principal, cada função e cada subroutina) de forma individual. Para cada unidade, o compilador cria uma tabela de símbolos apropriada, coleciona as declarações de variáveis locais, valida cada instrução para certeza de que é bem formada, e valida cada expressão para certeza de que os tipos são compatíveis e as operações são válidas.
 
 ---
 
@@ -227,14 +227,14 @@ Variáveis escalares
 
 Arrays
 
-- Suporte actual: apenas arrays unidimensionais são suportados de forma consistente. Para dimensões literais, o gerador emite uma alocação no início da unidade (programa) e guarda o endereço resultante; quando a dimensão aparece como nó AST com valor literal, isso é aceite. Dimensões que dependem de cálculo em tempo de execução não são suportadas e não geram alocação automática.
+- Suporte actual: apenas arrays unidimensionais com tamanho definido estáticamente são suportados de forma consistente. Para dimensões literais, o gerador emite uma alocação no início da unidade (programa) e guarda o endereço resultante. Quando a dimensão aparece como nó AST com valor literal, isso é aceite. Dimensões que dependem de cálculo em tempo de execução não são suportadas e não geram alocação automática.
 - Acesso a elementos: o gerador carrega o endereço base do array, avalia o índice, ajusta a diferença entre indexação Fortran (1-based) e a indexação da VM (0-based) e utiliza as instruções de leitura/escrita apropriadas. A ordem de argumentos requerida pelas instruções de acesso é respeitada pela geração de código.
 
 Limitações
 
-- Arrays locais em funções não são automaticamente alocados no heap pela implementação actual.
+- Arrays locais em funções não são suportados pela implementação actual.
 - Arrays multidimensionais e operações dinâmicas de `ALLOCATE`/`DEALLOCATE` não são suportadas.
-- O gerador assume que as dimensões podem ser resolvidas pela análise prévia; caso contrário não é gerada `ALLOCN`.
+- O gerador assume que as dimensões podem ser resolvidas pela análise prévia, caso contrário não é gerada `ALLOCN`.
 
 ---
 
@@ -251,7 +251,13 @@ O compilador implementado fornece uma base sólida para a compilação de um sub
 
 Relativamente às extensões de funcionalidade, o compilador pode ser generalizado para suportar arrays multidimensionais, permitindo estruturas de dados mais complexas. A adição de instruções de controlo como WHILE e DO-WHILE ofereceria alternativas mais flexíveis ao ciclo DO actual. Tipos de dados adicionais, nomeadamente CHARACTER para strings e COMPLEX para números complexos, expandiriam significativamente o conjunto de programas compiláveis. A gama de funções intrínsecas pode ser expandida para incluir SQRT, ABS, SIN, COS, LOG e EXP, entre outras. A entrada e saída pode ser aprimorada com especificadores de formato em READ e PRINT, permitindo controlo fino sobre a apresentação de dados. Adicionalmente, seria benéfico adicionar suporte a ficheiros para leitura e escrita em disco, e implementar continuação de linha através do símbolo & para permitir linhas lógicas mais longas.
 
-Em relação a análises mais sofisticadas, a detecção de variáveis usadas antes de inicialização através de análise de fluxo de dados ajudaria a evitar erros comuns. A verificação de alcançabilidade detectaria código inacessível protegido por condições impossíveis ou que vem após instruções de retorno. A análise de dependências em loops poderia identificar oportunidades de paralelização. Finalmente, a cobertura de testes pode ser expandida para incluir não apenas casos normais mas também casos extremos e situações de erro.
+Uma extensão importante é o suporte para arrays dentro de funções. Presentemente, o compilador não suporta arrays como parâmetros de funções nem arrays como variáveis locais declaradas dentro delas. Variáveis escalares dentro de funções funcionam correctamente, mas arrays nesse contexto não são suportados, limitação que surgiu porque assinaturas de funções com arrays não podem ser distinguidas pela análise semântica actual. De forma semelhante, a geração de código para \texttt{SUBROUTINE} não foi implementada, pelo que subrotinas definidas pelo utilizador não são suportadas na versão actual do compilador.
+
+Em relação a optimizações, a eliminação de código morto pode ser melhorada para detectar e optimizar GOTOs retrocedentes de forma segura. Actualmente, a presença de um GOTO retrocedente causa a desactivação completa da DCE(Dead-code-Elimination) na unidade, uma abordagem conservadora que evita introduzir erros. Uma análise de fluxo de controlo mais sofisticada permitiria aplicar DCE seletivamente mesmo em presença de ciclos.
+
+Em relação a análises mais sofisticadas, a detecção de variáveis usadas antes de inicialização através de análise de fluxo de dados ajudaria a evitar erros comuns. A verificação de alcançabilidade detectaria código inacessível protegido por condições impossíveis ou que vem após instruções de retorno. Finalmente, a cobertura de testes pode ser expandida para incluir não apenas casos normais mas também casos extremos e situações de erro.
+
+
 
 ---
 
@@ -263,7 +269,13 @@ Durante o desenvolvimento do compilador, foram enfrentados vários desafios téc
 
 Um terceiro desafio foi a gestão correcta da alocação de arrays no heap e a geração de código de acesso. Arrays requerem cálculo de endereços que depende do índice, o que exigiu implementação cuidadosa de instruções específicas para acesso a elementos. Um problema fundamental foi descoberto durante a geração de código máquina: Fortran utiliza indexação baseada em 1 (arrays começam no índice 1), enquanto a máquina virtual alvo utiliza indexação baseada em 0 (arrays começam no índice 0). Esta inconsistência causaria acesso a posições incorrectas de memória. A solução implementada foi adicionar automaticamente duas instruções ao código gerado para acesso a arrays: primeiro uma instrução `PUSHI 1` que coloca o valor 1 na pilha, seguida de uma instrução `SUB` que subtrai este valor do índice do array. Desta forma, um acesso ao índice 1 em Fortran é convertido para acesso ao índice 0 na máquina virtual, mantendo semântica correcta.
 
+Tentativas iniciais de suportar alocação de arrays com dimensões calculadas em tempo de execução revelaram complexidade e regressões nos testes. Por isso houve adiamento do suporte de alocações dinâmicas.
+
+Outro desafio relevante surgiu na optimização: a eliminação de código morto (DCE) mostrou-se problemática em unidades com GOTOs retrocedentes (salto para rótulos anteriores). A remoção agressiva de atribuições nestes casos provocou comportamentos inesperados na VM, incluindo loops infinitos, durante a validação. Para mitigar, a análise de vivência foi reforçada e decidiu-se não aplicar DCE em unidades que contenham GOTOs retrocedentes, preservando a correção do código gerado.
+
 Um quarto desafio foi a implementação consistente da convenção de chamadas de funções, que define como argumentos são passados para funções e como variáveis locais são acedidas. Qualquer inconsistência nesta convenção causaria corrupção de dados ou execução incorrecta de funções. Este desafio exigiu testes com funções que utilizam argumentos e variáveis locais para garantir que o acesso via offsets estava correcto.
+
+
 
 ### 9.2 Como Correr o Compilador
 
@@ -292,9 +304,9 @@ python main.py programa.f77 --print-ast
 
 ### 9.3 Conclusão e Aprendizagens
 
-Este projeto proporcionou uma compreensão profunda e prática dos princípios fundamentais da compilação. Através do desenvolvimento de cada fase, foi possível consolidar conhecimentos teóricos com implementação concreta. A análise léxica revelou a importância da tokenização correcta como alicerce para as fases subsequentes, mostrando como decisões aparentemente simples em relação a formato de entrada e normalização de identificadores têm impacto cascata em todo o compilador. A análise sintática demonstrou a relevância de linguagens formais e gramáticas na estruturação de linguagens de programação, bem como a necessidade de cuidado na definição de regras para evitar ambiguidades. A análise semântica ilustrou como a correcção de um programa vai muito além da sua estrutura sintática, envolvendo validação de tipos, verificação de escopos e consistência semântica. A geração de código mostrou como abstrair representações de alto nível em instruções de máquina, revelando a importância de convenções bem definidas para gestão de memória e chamadas de funções.
+O projeto integrou todos os componentes essenciais de um compilador: análise léxica, análise sintática, análise semântica, optimização e geração de código. As dificuldades principais envolveram validação de tipos, gestão de memória para arrays, convenção de chamadas de funções e optimização segura em presença de GOTOs retrocedentes. O compilador resultante consegue processar um subconjunto significativo de Fortran 77.
 
-Para além dos aspetos técnicos, este projeto enfatizou a importância de design modular, permitindo que cada fase seja desenvolvida e testada independentemente. A capacidade de lidar com desafios inesperados, como a discrepância entre indexação baseada em um e baseada em zero entre linguagens diferentes, demonstrou a importância do debugging sistemático e do raciocínio cuidadoso. Este compilador, embora restrito a um subconjunto educacional da linguagem Fortran 77, encapsula os conceitos essenciais que sustentam compiladores para linguagens reais, fornecendo uma base sólida para compreender ferramentas de tradução mais complexas.
+
 
 ---
 
