@@ -143,7 +143,7 @@ A tabela de símbolos funciona através de operações simples. Quando é feita 
 
 Em relação às validações de tipos, o compilador suporta três tipos principais: inteiros (`INTEGER`), reais (`REAL`) e lógicos (`LOGICAL`). Operações aritméticas como adição, subtração, multiplicação e divisão requerem que os seus operandos sejam do tipo inteiro ou real. Se alguém tentar fazer uma operação aritmética com um operando lógico, o compilador reporta um erro de tipo incompatível. Operações relacionais como igualdade, desigualdade, menor que e similares permitem comparações entre inteiros e reais, realizando conversões implícitas quando necessário. Operações lógicas como AND e OR requerem operandos lógicos ou inteiros. Quando se atribui um valor a uma variável, o tipo do valor deve ser compatível com o tipo declarado da variável.
 
-O compilador também valida chamadas de função. Antes de começar a análise detalhada do programa, o compilador faz uma pré-análise que percorre todo o programa uma primeira vez para colecionar as assinaturas de todas as funções e subroutinas — isto é, os seus nomes, tipos de retorno e listas de parâmetros. Depois, quando durante a análise é encontrada uma chamada de função, o compilador verifica se essa função ou subroutina foi previamente registada. Isto previne erros onde o programador tenta chamar uma função que nunca foi declarada.
+O compilador também valida chamadas de função. Antes de começar a análise detalhada do programa, o compilador faz uma pré-análise que percorre todo o programa uma primeira vez para colecionar as assinaturas de todas as funções e subroutinas, isto é, os seus nomes, tipos de retorno e listas de parâmetros. Depois, quando durante a análise é encontrada uma chamada de função, o compilador verifica se essa função ou subroutina foi previamente registada. Isto previne erros onde o programador tenta chamar uma função que nunca foi declarada.
 
 No que diz respeito a labels, que são números inteiros utilizados em Fortran para marcar posições específicas no código, o analisador coleciona todos os labels definidos no programa, por exemplo um label antes de uma instrução de continuação num loop DO, e valida que todos os labels referenciados em instruções de salto incondicional (GOTO) foram efectivamente definidos.
 
@@ -159,32 +159,38 @@ O processo de análise semântica ocorre em duas fases principais. Na primeira f
 
 ### 5.1 Eliminação de Código Morto
 
-O compilador implementa eliminação de código morto que remove atribuições a variáveis nunca lidas. A otimização é realizada na representação intermédia (AST) antes da geração de código.
+O compilador implementa eliminação de código morto para evitar gerar instruções para atribuições cujo resultado nunca é utilizado. Esta otimização é aplicada sobre a AST, depois da análise semântica e antes da geração de código. Em vez de remover nós da árvore, o otimizador marca-os com `"dead": True` e o gerador de código ignora-os.
 
-**Algoritmo (análise backward):** O compilador percorre o programa do fim para o início (de baixo para cima), rastreando quais variáveis serão necessárias posteriormente:
+O algoritmo segue uma análise backward por unidade de programa:
 
-1. Começa do fim com `live_vars = {}` (nenhuma variável é necessária após o programa terminar)
-2. Para cada statement (do fim para o início):
-   - **Assignments**: verifica se a variável atribuída está em `live_vars`
-     - Se **está**: será usada depois, logo preserva a atribuição e adiciona variáveis da expressão à direita a `live_vars`
-     - Se **não está**: marca com `"dead": True` (a atribuição é inútil)
-   - **Outros statements** (PRINT, READ, etc.): adiciona todas as variáveis lidas a `live_vars`
-3. Durante geração de código: ignora statements marcados como mortos
+1. Começa com o conjunto `live_vars` vazio no fim da unidade.
+2. Percorre os statements do fim para o início.
+3. Em statements como `PRINT`, `READ` e chamadas, todas as variáveis usadas são adicionadas a `live_vars`.
+4. Numa atribuição, verifica se a variável destino está em `live_vars`.
+   - Se estiver, a atribuição é necessária e as variáveis usadas na expressão passam a viver.
+   - Se não estiver, a atribuição é marcada como morta.
+5. Em blocos `IF` e `DO`, a análise é feita recursivamente para manter a informação de liveness dentro das estruturas de controlo.
 
-**Exemplo visual:**
+Exemplo:
 ```fortran
-x = 5              ! variável x nunca será lida → marcado como morto
+x = 5
 y = 10
-PRINT *, y         ! variável y será lida nesta linha
+PRINT *, y
 ```
-Resultado: `PUSHI 10; STOREG 1; WRITEI; ...` (sem `PUSHI 5; STOREG 0`)
+Neste caso, `x = 5` é eliminado porque `x` nunca é lido. O código gerado passa a conter apenas a atribuição a `y` e a instrução de escrita.
 
-**Suporte a estruturas:**
-- **Statements simples**: atribuições a escalares e arrays
-- **IF-THEN-ELSE**: analisa cada ramo independentemente
-- **Ciclos DO**: analisa o corpo e marca variáveis do header como sempre necessárias
+O otimizador suporta:
+- **Atribuições simples** a escalares e arrays
+- **IF-THEN-ELSE**, com análise separada de cada ramo
+- **DO**, com análise do corpo do ciclo e preservação das variáveis do cabeçalho
+
+Por segurança, se o otimizador detetar um `GOTO` que salta para um label anterior na mesma unidade, essa unidade não é otimizada. Esse padrão pode representar um ciclo manual e o algoritmo atual não consegue garantir, de forma simples, que uma atribuição aparentemente inútil não seja necessária numa iteração seguinte. Em vez de arriscar remover código correto, o compilador mantém a unidade intacta.
 
 ---
+
+
+
+
 
 ## 6. Geração de Código Máquina
 
@@ -204,7 +210,7 @@ As chamadas de função geram código para cada argumento na ordem esquerda para
 
 ### 6.2 Convenção de Chamadas
 
-A convenção de chamadas EWVM implementa um mecanismo coordenado entre o código que chama a função (caller) e a função propriamente dita (callee). No ponto de chamada, o compilador gera primeiro uma instrução `PUSHI 0` que aloca um slot de retorno na pilha. Os argumentos são então empilhados da esquerda para a direita, e finalmente a instrução `CALL` invoca a função. Após o retorno, uma instrução `POP` remove da pilha tanto os argumentos quanto as variáveis locais da função.
+A convenção de chamadas EWVM implementa um mecanismo coordenado entre o código que chama a função (caller) e a função propriamente dita (rotina chamada). No ponto de chamada, o compilador gera primeiro uma instrução `PUSHI 0` que aloca um slot de retorno na pilha. Os argumentos são então empilhados da esquerda para a direita, e finalmente a instrução `CALL` invoca a função. Após o retorno, uma instrução `POP` remove da pilha tanto os argumentos quanto as variáveis locais da função.
 
 Dentro da função, o compilador gera um preâmbulo que aloca espaço para variáveis locais através da instrução `PUSHN local_count`. Os argumentos são acedidos usando offsets negativos relativos ao apontador de frame (FP): o primeiro argumento está em `fp[-(argc)]`, o segundo em `fp[-(argc-1)]`, até ao último em `fp[-1]`. O slot de retorno, alocado pelo caller, está em `fp[-(argc+1)]`. As variáveis locais são acedidas usando offsets positivos: `fp[0]`, `fp[1]`, até `fp[local_count-1]`.
 
@@ -212,13 +218,26 @@ Por exemplo, numa função com 2 argumentos A e B e 1 variável local resultado:
 
 ### 6.3 Alocação de Memória
 
-A alocação de memória no compilador diferencia entre variáveis escalares e arrays, utilizando estratégias apropriadas para cada caso.
+O compilador distingue entre variáveis escalares e arrays e realiza alocação de acordo com o escopo e capacidades da implementação.
 
-As variáveis escalares (INTEGER, REAL, LOGICAL) são alocadas na pilha durante a execução do programa. Para variáveis globais, a alocação é feita no segmento de memória global, e cada variável obtém um offset único que é registado na tabela de símbolos durante a fase de colecção de variáveis. Para variáveis locais de funções, a alocação é feita através da instrução `PUSHN` no preâmbulo da função, obtendo offsets positivos relativos ao apontador de frame. Esta abordagem é simples e eficiente para tipos de dados com tamanho fixo e conhecido em tempo de compilação.
+Variáveis escalares
 
-Os arrays, em contraste, requerem alocação dinâmica no heap porque o seu tamanho é determinado em tempo de compilação através de uma expressão de dimensão. O compilador gera código que primeiro calcula o tamanho total do array em tempo de execução, depois aloca um bloco de memória contígua no heap através da instrução `ALLOCN`, e finalmente guarda o endereço inicial do bloco alocado numa variável global usando `STOREG`. Quando o programa acessa um elemento do array em tempo de execução, o compilador carrega o endereço base do array com `PUSHG`, calcula a posição do elemento através de uma expressão de índice, e depois acessa o elemento usando as instruções `LOADN` (para leitura) ou `STOREN` (para escrita). Este mecanismo de alocação dinâmica permite que arrays de diferentes tamanhos coexistam no mesmo programa sem conflito.
+- Globais: recebem um offset no segmento de dados global durante a fase de colecção de variáveis, o gerador usa esse offset para ler e escrever valores.
+- Locais: são alocados no início da função (pelo gerador) e acessados por offsets relativos ao frame. A convenção de chamadas reserva um slot de retorno pelo chamador e a rotina chamada escreve o valor de retorno nesse slot antes de retornar.
+
+Arrays
+
+- Suporte actual: apenas arrays unidimensionais são suportados de forma consistente. Para dimensões literais, o gerador emite uma alocação no início da unidade (programa) e guarda o endereço resultante; quando a dimensão aparece como nó AST com valor literal, isso é aceite. Dimensões que dependem de cálculo em tempo de execução não são suportadas e não geram alocação automática.
+- Acesso a elementos: o gerador carrega o endereço base do array, avalia o índice, ajusta a diferença entre indexação Fortran (1-based) e a indexação da VM (0-based) e utiliza as instruções de leitura/escrita apropriadas. A ordem de argumentos requerida pelas instruções de acesso é respeitada pela geração de código.
+
+Limitações
+
+- Arrays locais em funções não são automaticamente alocados no heap pela implementação actual.
+- Arrays multidimensionais e operações dinâmicas de `ALLOCATE`/`DEALLOCATE` não são suportadas.
+- O gerador assume que as dimensões podem ser resolvidas pela análise prévia; caso contrário não é gerada `ALLOCN`.
 
 ---
+
 
 ## 7. Testes e Validação
 
