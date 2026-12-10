@@ -14,6 +14,8 @@ Compilador educacional, escrito em Python com PLY, para um subconjunto da norma 
 | A107285 | Carolina Silva Martins       |
 | A107329 | Filipa Cangueiro Gonçalves   |
 
+**Nota final:** 19/20
+
 ---
 
 ## Visão Geral
